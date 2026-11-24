@@ -40,19 +40,23 @@ Not used, deliberately: **Cloud Storage** (no photographs are uploaded) and any 
 
 ## Status: what works, what needs configuration, what is unverified
 
-**Verified locally (this repository, no Firebase project):**
+**Verified:**
 
 - TypeScript check, 22 unit tests and the production build pass.
-- Upload / synthetic sample → EXIF read → firewall → approval → local ledger → Intelligence and Evidence Explorer, exercised end to end in a browser.
+- Upload / synthetic sample → EXIF read → firewall → approval → Intelligence and Evidence Explorer, exercised end to end in a browser, in local mode and against a live Firebase project.
 - `ONLY_ON_DEVICE` fail-closed behaviour: in a Chromium build whose model reported `unavailable`, the SDK threw, the app stopped, and no network request was made.
 - Byte-level metadata stripping (JPEG/PNG), location and date generalisation, notes redaction, leak checks, threshold suppression (unit tests).
+- **Anonymous Authentication and Firestore writes** against a live project: the sanitised observation and its audit entry were written in one batch, and the stored document contains no coordinate, timestamp, file name or device identifier.
+- **Firestore security rules**, published to a live project and probed from the client. Denied: an extra `lat` field, exact coordinates as a cell id, coordinates in notes, `synthetic: true`, another user's `ownerUid`, updating or deleting an observation, self-promotion to analyst, listing all observations as a contributor, and an audit entry without its observation. Allowed: reading and querying one's own records.
+- Remote Config fetch (no parameters published, so built-in values apply) and the App Check debug provider initialising on localhost.
 - Responsive layouts at 375 px and 1024 px with no horizontal overflow.
 
-**Implemented but NOT yet verified (needs your Firebase project and a supported Chrome):**
+**Implemented but NOT yet verified:**
 
 - A *successful* on-device image inference (needs Chrome 139+ desktop with the built-in model downloaded).
-- `PREFER_ON_DEVICE` and `ONLY_IN_CLOUD` requests, and the cloud fallback (need Firebase AI Logic enabled).
-- Authentication, Firestore writes/reads, the security rules, App Check and Remote Config against a real project. The rules have not been run in the emulator.
+- `PREFER_ON_DEVICE` and `ONLY_IN_CLOUD` requests and the cloud fallback. Firebase AI Logic is enabled and enforces App Check, so these need a registered App Check debug token (localhost) or a reCAPTCHA Enterprise site key (production).
+- Google sign-in and the analyst role (the Google provider is not enabled in the project yet).
+- App Check with reCAPTCHA Enterprise in production.
 - Netlify deployment.
 
 **Without configuration** the app runs in clearly labelled *local mode*: submissions are stored only in the browser's local ledger, Paths 2 and 3 are disabled with an explanation, and the demonstration dataset drives the intelligence views.

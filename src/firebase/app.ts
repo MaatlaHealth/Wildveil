@@ -31,19 +31,23 @@ export function getFirebaseApp(): FirebaseApp | null {
   if (app) return app;
   app = initializeApp(config);
 
-  const siteKey = env.VITE_FIREBASE_APPCHECK_SITE_KEY as string | undefined;
-  if (siteKey) {
+  // App Check. Firebase AI Logic enforces it, so cloud and hybrid inference need a valid token.
+  //  - Production: a reCAPTCHA Enterprise site key.
+  //  - Local development: the debug provider. The SDK prints a debug token to the browser
+  //    console, which must be registered in the Firebase console (App Check > Manage debug tokens).
+  const siteKey = (env.VITE_FIREBASE_APPCHECK_SITE_KEY as string | undefined)?.trim();
+  const debug = env.DEV && env.VITE_FIREBASE_APPCHECK_DEBUG === 'true';
+  if (siteKey || debug) {
     try {
-      if (env.DEV && env.VITE_FIREBASE_APPCHECK_DEBUG === 'true') {
+      if (debug) {
         (self as unknown as { FIREBASE_APPCHECK_DEBUG_TOKEN: boolean }).FIREBASE_APPCHECK_DEBUG_TOKEN = true;
-        appCheckState = 'debug';
-      } else {
-        appCheckState = 'active';
       }
       initializeAppCheck(app, {
-        provider: new ReCaptchaEnterpriseProvider(siteKey),
+        // In debug mode the provider is bypassed, so a placeholder key is acceptable.
+        provider: new ReCaptchaEnterpriseProvider(siteKey || 'debug-mode-no-site-key'),
         isTokenAutoRefreshEnabled: true,
       });
+      appCheckState = debug ? 'debug' : 'active';
     } catch {
       appCheckState = 'not_configured';
     }

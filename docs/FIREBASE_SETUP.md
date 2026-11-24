@@ -1,6 +1,6 @@
 # Firebase setup
 
-Everything below is done in the [Firebase console](https://console.firebase.google.com) unless a command is shown. Nothing here has been run against a real project yet; treat it as the checklist to verify the integration.
+Everything below is done in the [Firebase console](https://console.firebase.google.com) unless a command is shown. Steps 1, 3 (Anonymous only), 4 and the AI Logic enablement in step 2 have been run against a real project; see the README for exactly what was verified.
 
 ## 1. Project and web app
 
@@ -10,7 +10,7 @@ Everything below is done in the [Firebase console](https://console.firebase.goog
 
 ## 2. Firebase AI Logic
 
-1. *AI Logic → Get started* and choose **Gemini Developer API**. This enables the required APIs and creates the Gemini API key inside the project. Do not put that key in the app; the SDK does not need it.
+1. *AI Logic → Get started* and choose **Gemini Developer API**. This enables the required APIs and creates the Gemini API key inside the project. Do not put that key in the app; the SDK does not need it. Enabling it also **turns on App Check enforcement for AI Logic**, so cloud and hybrid requests fail until step 5 is done. "AI monitoring" is optional and can be left off.
 2. Optional: set `VITE_CLOUD_MODEL` to a specific Gemini model. If empty, the SDK default is used.
 
 ## 3. Authentication
@@ -48,7 +48,7 @@ Roles are assigned by an administrator, never by the app. After the person has s
 
 1. *App Check → Apps →* register the web app with **reCAPTCHA Enterprise** and add your domains to the key.
 2. Put the site key in `VITE_FIREBASE_APPCHECK_SITE_KEY`.
-3. For localhost: set `VITE_FIREBASE_APPCHECK_DEBUG=true`, run the app, copy the debug token printed in the browser console and register it under *App Check → Apps → Manage debug tokens*. Do not add `localhost` to the reCAPTCHA key.
+3. For localhost: set `VITE_FIREBASE_APPCHECK_DEBUG=true` (no site key is needed in this mode), run the app, copy the debug token printed in the browser console and register it under *App Check → Apps → Manage debug tokens*. Do not add `localhost` to the reCAPTCHA key.
 4. Once requests show as verified, enforce App Check for **Firebase AI Logic** and **Cloud Firestore**.
 
 ## 6. Remote Config (optional)

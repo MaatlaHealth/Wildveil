@@ -23,7 +23,7 @@
 | Control | Where | Verified by |
 | --- | --- | --- |
 | Strict shared schema with no coordinate, file or timestamp field | `src/types.ts` | Unit tests |
-| Same whitelist enforced server-side; grid-aligned cell ids only; notes with precise decimals rejected; records immutable | `firestore.rules` | Not yet run against a project or emulator |
+| Same whitelist enforced server-side; grid-aligned cell ids only; notes with precise decimals rejected; records immutable | `firestore.rules` | Published to a live project and probed from the client (ten denied writes, two allowed reads) |
 | Outbound leak checks on the serialised payload (schema, coordinates, date/time, identifiers, binary data); submission blocked on failure | `src/privacy/firewall.ts` | Unit tests |
 | Explicit consent with the exact payload and its SHA-256 on screen | Approval screen | Manual test |
 | Audit record written atomically with the observation; hash re-verified in the Evidence Explorer | `submitToFirestore`, Evidence Explorer | Manual test in local mode |
