@@ -1,0 +1,129 @@
+rules_version = '2';
+
+// WILDVEIL Firestore security rules.
+//
+// Principles
+//  - Only sanitised observations can be written. The rules whitelist every
+//    field, so a document carrying latitude/longitude, a file reference or an
+//    exact timestamp is rejected server-side, not merely hidden client-side.
+//  - Region cell ids must be grid-aligned (two decimals: .00/.25/.50/.75).
+//  - Records and audit entries are immutable once written.
+//  - Contributors read only their own records. Analysts (role set by an
+//    administrator in the Firebase console, never by the client) can read all
+//    sanitised records.
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function isAnalyst() {
+      return signedIn()
+        && exists(/databases/$(database)/documents/users/$(request.auth.uid))
+        && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role in ['analyst', 'admin'];
+    }
+
+    function validSpecies(s) {
+      return s is map
+        && s.keys().hasOnly(['commonName', 'scientificName'])
+        && s.keys().hasAll(['commonName', 'scientificName'])
+        && s.commonName is string && s.commonName.size() > 0 && s.commonName.size() <= 80
+        && (s.scientificName == null || (s.scientificName is string && s.scientificName.size() <= 100));
+    }
+
+    function validIdentification(i) {
+      return i is map
+        && i.keys().hasOnly(['status', 'origin', 'aiConfidence', 'inferenceSource'])
+        && i.keys().hasAll(['status', 'origin', 'aiConfidence', 'inferenceSource'])
+        && i.status in ['confirmed', 'provisional']
+        && i.origin in ['ai_suggestion_confirmed', 'ai_suggestion_corrected', 'manual']
+        && i.aiConfidence in ['high', 'medium', 'low', 'not_applicable']
+        && i.inferenceSource in ['on_device', 'none'];
+    }
+
+    function validRegion(r) {
+      return r == null || (
+        r is map
+        && r.keys().hasOnly(['cellId', 'label', 'cellSizeDeg'])
+        && r.keys().hasAll(['cellId', 'label', 'cellSizeDeg'])
+        && r.cellId is string
+        && r.cellId.matches('^(0\\.25|0\\.5|1):-?[0-9]{1,2}\\.(00|25|50|75):-?[0-9]{1,3}\\.(00|25|50|75)$')
+        && r.label is string && r.label.size() > 0 && r.label.size() <= 80
+        && r.cellSizeDeg in [0.25, 0.5, 1]
+      );
+    }
+
+    function validPeriod(p) {
+      return p is map
+        && p.keys().hasOnly(['value', 'granularity'])
+        && p.keys().hasAll(['value', 'granularity'])
+        && p.value is string && p.value.matches('^[0-9]{4}-(W[0-9]{2}|[0-9]{2})$')
+        && p.granularity in ['week', 'month'];
+    }
+
+    function validObservation(d) {
+      return d.keys().hasOnly(['schemaVersion', 'species', 'category', 'identification', 'region', 'period',
+                               'sensitivity', 'notes', 'synthetic', 'ownerUid', 'createdAt'])
+        && d.keys().hasAll(['schemaVersion', 'species', 'category', 'identification', 'region', 'period',
+                            'sensitivity', 'notes', 'synthetic', 'ownerUid', 'createdAt'])
+        && d.schemaVersion == 1
+        && d.ownerUid == request.auth.uid
+        && d.createdAt == request.time
+        && validSpecies(d.species)
+        && d.category in ['mammal', 'bird', 'reptile', 'amphibian', 'fish', 'invertebrate', 'plant', 'other']
+        && validIdentification(d.identification)
+        && validRegion(d.region)
+        && validPeriod(d.period)
+        && d.sensitivity in ['standard', 'elevated', 'high']
+        && d.notes is string && d.notes.size() <= 280
+        // Defence in depth: reject notes that still contain a precise decimal number.
+        && !d.notes.matches('.*[0-9]+\\.[0-9]{3,}.*')
+        && d.synthetic == false;
+    }
+
+    match /users/{uid} {
+      allow get: if signedIn() && request.auth.uid == uid;
+      // A user may create their own profile, but only ever as a contributor.
+      allow create: if signedIn() && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['role', 'createdAt'])
+        && request.resource.data.role == 'contributor'
+        && request.resource.data.createdAt == request.time;
+      allow update, delete, list: if false;
+    }
+
+    match /observations/{observationId} {
+      allow read: if signedIn() && (resource.data.ownerUid == request.auth.uid || isAnalyst());
+      allow create: if signedIn() && validObservation(request.resource.data);
+      allow update, delete: if false;
+    }
+
+    match /submission_audit/{observationId} {
+      allow read: if signedIn() && (resource.data.ownerUid == request.auth.uid || isAnalyst());
+      allow create: if signedIn()
+        && request.resource.data.keys().hasOnly(['ownerUid', 'observationId', 'payloadSha256', 'sharedFields',
+                                                 'withheldFields', 'transformations', 'leakChecks',
+                                                 'consentVersion', 'consentStatement', 'createdAt'])
+        && request.resource.data.ownerUid == request.auth.uid
+        && request.resource.data.observationId == observationId
+        && request.resource.data.payloadSha256 is string
+        && request.resource.data.payloadSha256.matches('^[0-9a-f]{64}$')
+        && request.resource.data.sharedFields is list && request.resource.data.sharedFields.size() <= 20
+        && request.resource.data.withheldFields is list && request.resource.data.withheldFields.size() <= 20
+        && request.resource.data.transformations is list && request.resource.data.transformations.size() <= 20
+        && request.resource.data.leakChecks is list && request.resource.data.leakChecks.size() <= 10
+        && request.resource.data.consentVersion is string && request.resource.data.consentVersion.size() <= 40
+        && request.resource.data.consentStatement is string && request.resource.data.consentStatement.size() <= 600
+        && request.resource.data.createdAt == request.time
+        // The audit entry must be written together with its observation.
+        && existsAfter(/databases/$(database)/documents/observations/$(observationId))
+        && getAfter(/databases/$(database)/documents/observations/$(observationId)).data.ownerUid == request.auth.uid;
+      allow update, delete: if false;
+    }
+
+    // Everything else is denied.
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

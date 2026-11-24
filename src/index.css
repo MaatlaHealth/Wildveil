@@ -1,0 +1,170 @@
+@import '@fontsource/instrument-serif/400.css';
+@import '@fontsource/instrument-serif/400-italic.css';
+@import '@fontsource-variable/hanken-grotesk';
+@import '@fontsource/jetbrains-mono/400.css';
+@import '@fontsource/jetbrains-mono/500.css';
+@import 'tailwindcss';
+
+@theme {
+  --font-display: 'Instrument Serif', 'Iowan Old Style', Georgia, serif;
+  --font-sans: 'Hanken Grotesk Variable', ui-sans-serif, system-ui, sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, 'SFMono-Regular', monospace;
+
+  --color-forest-950: #0b1812;
+  --color-forest-900: #12261e;
+  --color-forest-800: #1a3529;
+  --color-forest-700: #234836;
+  --color-forest-600: #2f5d46;
+  --color-forest-500: #46785e;
+  --color-sage-400: #8fa58c;
+  --color-sage-300: #b3c2ae;
+  --color-sage-200: #d3dccd;
+  --color-sage-100: #e6ebe0;
+  --color-ivory-50: #fbf8f2;
+  --color-ivory-100: #f4efe4;
+  --color-ivory-200: #ebe3d3;
+  --color-ivory-300: #dcd1bb;
+  --color-ivory-400: #c4b79d;
+  --color-ink: #1b1c1a;
+  --color-ink-soft: #4b4e48;
+  --color-ink-mute: #7a7c73;
+  --color-ochre-600: #9a6d1f;
+  --color-ochre-500: #b8862f;
+  --color-ochre-100: #f3e6c8;
+  --color-clay-700: #7f3a26;
+  --color-clay-600: #9c4a32;
+  --color-clay-100: #f3dfd5;
+  --color-clay-50: #faf0ea;
+
+  --ease-out-quint: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+    -webkit-text-size-adjust: 100%;
+  }
+  body {
+    @apply bg-ivory-100 font-sans text-ink antialiased;
+    font-feature-settings: 'ss01', 'cv11';
+  }
+  h1,
+  h2,
+  h3 {
+    text-wrap: balance;
+  }
+  p {
+    text-wrap: pretty;
+  }
+  :focus-visible {
+    outline: 2px solid var(--color-ochre-500);
+    outline-offset: 2px;
+    border-radius: 4px;
+  }
+  /* Grid and flex children may shrink below their content width (long code lines, tables). */
+  .grid > *,
+  .flex > * {
+    min-width: 0;
+  }
+  ::selection {
+    background: var(--color-forest-700);
+    color: var(--color-ivory-50);
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
+  }
+}
+
+@layer components {
+  .eyebrow {
+    @apply font-mono text-[11px] font-medium uppercase tracking-[0.18em];
+  }
+  .btn {
+    @apply inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-full px-5 text-sm font-semibold transition-[background-color,color,border-color,transform,box-shadow] duration-200 select-none active:translate-y-px disabled:cursor-not-allowed disabled:opacity-45;
+  }
+  .btn-primary {
+    @apply bg-forest-900 text-ivory-50 hover:bg-forest-700;
+  }
+  .btn-light {
+    @apply bg-ivory-50 text-forest-900 hover:bg-white;
+  }
+  .btn-ghost {
+    @apply border border-ink/20 text-ink hover:border-ink/50 hover:bg-ink/5;
+  }
+  .btn-ghost-light {
+    @apply border border-ivory-50/30 text-ivory-50 hover:border-ivory-50/70 hover:bg-ivory-50/10;
+  }
+  .btn-danger {
+    @apply border border-clay-600/40 text-clay-700 hover:bg-clay-100;
+  }
+  .card {
+    @apply rounded-2xl border border-ink/10 bg-ivory-50;
+  }
+  .field-label {
+    @apply mb-1.5 block text-[13px] font-semibold text-ink;
+  }
+  .field-input {
+    @apply min-h-11 w-full rounded-lg border border-ink/20 bg-white px-3 text-[15px] text-ink transition-colors placeholder:text-ink-mute/70 hover:border-ink/40 focus:border-forest-600 focus:outline-none focus:ring-2 focus:ring-forest-600/20;
+  }
+  .hairline {
+    @apply border-ink/10;
+  }
+}
+
+/* Entrance animation used sparingly for step changes */
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.rise {
+  animation: rise 0.5s var(--ease-out-quint) both;
+}
+.rise-1 { animation-delay: 60ms; }
+.rise-2 { animation-delay: 120ms; }
+.rise-3 { animation-delay: 180ms; }
+.rise-4 { animation-delay: 240ms; }
+
+@keyframes veil-sweep {
+  0% { transform: translateY(-100%); opacity: 0; }
+  15% { opacity: 1; }
+  85% { opacity: 1; }
+  100% { transform: translateY(100%); opacity: 0; }
+}
+.veil-sweep {
+  animation: veil-sweep 3.2s var(--ease-out-quint) infinite;
+}
+
+/* Leaflet theming */
+.leaflet-container {
+  font-family: var(--font-sans);
+  background: #e8e2d2;
+  border-radius: 1rem;
+}
+.leaflet-tile-pane {
+  filter: grayscale(0.85) sepia(0.18) contrast(0.95);
+}
+.leaflet-tooltip.wv-tooltip {
+  @apply rounded-lg border-0 bg-forest-900 px-3 py-2 text-xs text-ivory-50 shadow-lg;
+}
+.leaflet-tooltip.wv-tooltip::before {
+  display: none;
+}
+.leaflet-control-attribution {
+  font-size: 10px;
+}
+
+.recharts-wrapper *:focus {
+  outline: none;
+}
