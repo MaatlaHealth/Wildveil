@@ -6,11 +6,12 @@
  * then GROUNDED: any signal naming a region or species that is not in the
  * supplied digest is discarded.
  */
-import { AIError, getAI, getGenerativeModel, GoogleAIBackend } from 'firebase/ai';
+import { getAI, getGenerativeModel, GoogleAIBackend } from 'firebase/ai';
 import { z } from 'zod';
 import { getFirebaseApp } from '../firebase/app';
 import { cloudDigest, type Aggregates } from '../privacy/aggregate';
 import { AI_CONFIG, SIGNALS_SCHEMA } from './config';
+import { describeAiError } from './errors';
 import { logInference, normaliseSource } from './inferenceLog';
 
 const DEFAULT_CLOUD_MODEL = 'gemini-3.5-flash-lite';
@@ -117,7 +118,7 @@ export async function generateBriefing(aggregates: Aggregates, datasetLabel: str
       },
     };
   } catch (e) {
-    const code = e instanceof AIError ? e.code : e instanceof Error ? e.name : 'unknown';
+    const { code, hint } = describeAiError(e);
     logInference({
       path: 'cloud_intelligence',
       mode: 'only_in_cloud',
@@ -126,6 +127,6 @@ export async function generateBriefing(aggregates: Aggregates, datasetLabel: str
       detail: `Cloud request failed (${code}).`,
       durationMs: Math.round(performance.now() - started),
     });
-    return { ok: false, message: `The cloud request failed (${code}). Check that the Gemini Developer API is enabled in Firebase AI Logic and that App Check allows this origin.` };
+    return { ok: false, message: `The cloud request failed (${code}). ${hint}` };
   }
 }

@@ -49,15 +49,17 @@ Not used, deliberately: **Cloud Storage** (no photographs are uploaded) and any 
 - **Anonymous Authentication and Firestore writes** against a live project: the sanitised observation and its audit entry were written in one batch, and the stored document contains no coordinate, timestamp, file name or device identifier.
 - **Firestore security rules**, published to a live project and probed from the client. Denied: an extra `lat` field, exact coordinates as a cell id, coordinates in notes, `synthetic: true`, another user's `ownerUid`, updating or deleting an observation, self-promotion to analyst, listing all observations as a contributor, and an audit entry without its observation. Allowed: reading and querying one's own records.
 - Remote Config fetch (no parameters published, so built-in values apply) and the App Check debug provider initialising on localhost.
+- **Netlify deployment** at https://wildveil.netlify.app: client-side routes load directly, and anonymous sign-in plus a Firestore submission work from the deployed site.
+- **App Check with reCAPTCHA Enterprise in production**: the deployed site obtains a token and Firebase AI Logic accepts it.
+- **`ONLY_IN_CLOUD` (Path 3), once**: on the deployed site the cloud briefing returned grounded signals from 6,771 bytes of thresholded aggregates, and the SDK reported `inferenceSource: in_cloud`.
 - Responsive layouts at 375 px and 1024 px with no horizontal overflow.
 
 **Implemented but NOT yet verified:**
 
 - A *successful* on-device image inference (needs Chrome 139+ desktop with the built-in model downloaded).
-- `PREFER_ON_DEVICE` and `ONLY_IN_CLOUD` requests and the cloud fallback. Firebase AI Logic is enabled and enforces App Check, so these need a registered App Check debug token (localhost) or a reCAPTCHA Enterprise site key (production).
+- `PREFER_ON_DEVICE` (Path 2) and its cloud fallback. No successful run has been observed.
+- **Cloud inference is currently blocked for this project.** After the single successful Path 3 call, every Gemini request has returned HTTP 403, "The Gemini API free tier is not available for this project". Paths 2 and 3 will fail on the deployed site until billing is enabled for the Gemini API on the Firebase project. The app reports this reason to the user.
 - Google sign-in and the analyst role (the Google provider is not enabled in the project yet).
-- App Check with reCAPTCHA Enterprise in production.
-- Netlify deployment.
 
 **Without configuration** the app runs in clearly labelled *local mode*: submissions are stored only in the browser's local ledger, Paths 2 and 3 are disabled with an explanation, and the demonstration dataset drives the intelligence views.
 

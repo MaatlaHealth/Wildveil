@@ -7,12 +7,13 @@
  * Cloud fallback is therefore acceptable, and the actual source is reported
  * from result.response.inferenceSource.
  */
-import { AIError, getAI, getGenerativeModel, GoogleAIBackend } from 'firebase/ai';
+import { getAI, getGenerativeModel, GoogleAIBackend } from 'firebase/ai';
 import { z } from 'zod';
 import { getFirebaseApp } from '../firebase/app';
 import { formatPeriod } from '../privacy/period';
 import { sharedObservationSchema, type SharedObservation } from '../types';
 import { AI_CONFIG, DIGEST_SCHEMA } from './config';
+import { describeAiError } from './errors';
 import { logInference, normaliseSource } from './inferenceLog';
 
 const DEFAULT_CLOUD_MODEL = 'gemini-3.5-flash-lite';
@@ -103,7 +104,7 @@ export async function digestSanitisedObservation(observation: SharedObservation)
     });
     return { ok: true, digest, reportedSource, durationMs };
   } catch (e) {
-    const code = e instanceof AIError ? e.code : e instanceof Error ? e.name : 'unknown';
+    const { code, hint } = describeAiError(e);
     logInference({
       path: 'hybrid_text',
       mode: 'prefer_on_device',
@@ -112,6 +113,6 @@ export async function digestSanitisedObservation(observation: SharedObservation)
       detail: `Hybrid request failed (${code}).`,
       durationMs: Math.round(performance.now() - started),
     });
-    return { ok: false, message: `The hybrid request failed (${code}). Check the Firebase AI Logic setup and App Check configuration.` };
+    return { ok: false, message: `The hybrid request failed (${code}). ${hint}` };
   }
 }
