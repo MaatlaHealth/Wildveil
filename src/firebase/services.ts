@@ -26,11 +26,12 @@ import {
   where,
   writeBatch,
 } from 'firebase/firestore';
-import { fetchAndActivate, getNumber, getRemoteConfig } from 'firebase/remote-config';
+import { fetchAndActivate, getNumber, getRemoteConfig, getValue } from 'firebase/remote-config';
 import { sharedObservationSchema, type AuditRecord, type SharedObservation, type StoredObservation } from '../types';
 import { getFirebaseApp } from './app';
+import { BUILT_IN_THRESHOLDS, type Role, type ThresholdConfig } from './env';
 
-export type Role = 'contributor' | 'analyst' | 'admin';
+export { BUILT_IN_THRESHOLDS, type Role, type ThresholdConfig };
 
 function requireApp() {
   const app = getFirebaseApp();
@@ -146,16 +147,6 @@ export async function fetchAudit(observationId: string): Promise<AuditRecord | n
 
 /* -------------------------- Remote Config ------------------------- */
 
-export interface ThresholdConfig {
-  /** Default minimum bucket size. */
-  defaultThreshold: number;
-  /** Lowest value any analyst may select in the interface. */
-  floor: number;
-  source: 'remote_config' | 'built_in_defaults';
-}
-
-export const BUILT_IN_THRESHOLDS: ThresholdConfig = { defaultThreshold: 5, floor: 3, source: 'built_in_defaults' };
-
 export async function loadThresholdConfig(): Promise<ThresholdConfig> {
   const app = getFirebaseApp();
   if (!app) return BUILT_IN_THRESHOLDS;
@@ -166,10 +157,14 @@ export async function loadThresholdConfig(): Promise<ThresholdConfig> {
       privacy_threshold_default: BUILT_IN_THRESHOLDS.defaultThreshold,
       privacy_threshold_floor: BUILT_IN_THRESHOLDS.floor,
     };
-    const activated = await fetchAndActivate(rc).then(() => true).catch(() => false);
+    await fetchAndActivate(rc).catch(() => false);
+    // Only claim Remote Config as the source when a value was actually published there.
+    const fromRemote =
+      getValue(rc, 'privacy_threshold_default').getSource() === 'remote' ||
+      getValue(rc, 'privacy_threshold_floor').getSource() === 'remote';
     const floor = Math.max(2, Math.floor(getNumber(rc, 'privacy_threshold_floor')) || BUILT_IN_THRESHOLDS.floor);
     const def = Math.max(floor, Math.floor(getNumber(rc, 'privacy_threshold_default')) || BUILT_IN_THRESHOLDS.defaultThreshold);
-    return { defaultThreshold: def, floor, source: activated ? 'remote_config' : 'built_in_defaults' };
+    return { defaultThreshold: def, floor, source: fromRemote ? 'remote_config' : 'built_in_defaults' };
   } catch {
     return BUILT_IN_THRESHOLDS;
   }

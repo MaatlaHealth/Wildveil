@@ -1,16 +1,11 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
-import { isFirebaseConfigured } from '../firebase/app';
-import {
-  BUILT_IN_THRESHOLDS,
-  ensureProfile,
-  loadThresholdConfig,
-  signInAsContributor,
-  signInWithGoogle,
-  signOut,
-  watchAuth,
-  type Role,
-  type ThresholdConfig,
-} from '../firebase/services';
+import { BUILT_IN_THRESHOLDS, isFirebaseConfigured, type Role, type ThresholdConfig } from '../firebase/env';
+
+/**
+ * The Firebase SDK is loaded on demand so that the landing page renders
+ * without waiting for it. Nothing here imports the SDK statically.
+ */
+const loadServices = () => import('../firebase/services');
 
 interface SessionUser {
   uid: string;
@@ -45,31 +40,54 @@ export function SessionProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     if (!isFirebaseConfigured) return;
-    void loadThresholdConfig().then(setThresholds);
-    return watchAuth((fbUser) => {
-      if (!fbUser) {
-        setUser(null);
+    let active = true;
+    let unsubscribe: (() => void) | undefined;
+
+    loadServices()
+      .then((svc) => {
+        if (!active) return;
+        void svc.loadThresholdConfig().then((t) => active && setThresholds(t));
+        unsubscribe = svc.watchAuth((fbUser) => {
+          if (!active) return;
+          if (!fbUser) {
+            setUser(null);
+            setLoading(false);
+            return;
+          }
+          const base = { uid: fbUser.uid, isAnonymous: fbUser.isAnonymous, displayName: fbUser.displayName };
+          svc
+            .ensureProfile(fbUser.uid)
+            .then((role) => {
+              if (!active) return;
+              setUser({ ...base, role });
+              setError(null);
+            })
+            .catch((e) => {
+              if (!active) return;
+              setUser({ ...base, role: 'contributor' });
+              setError(safeMessage(e));
+            })
+            .finally(() => active && setLoading(false));
+        });
+      })
+      .catch(() => {
+        if (!active) return;
+        setError('Firebase could not be loaded. Check your connection and reload.');
         setLoading(false);
-        return;
-      }
-      ensureProfile(fbUser.uid)
-        .then((role) => {
-          setUser({ uid: fbUser.uid, isAnonymous: fbUser.isAnonymous, displayName: fbUser.displayName, role });
-          setError(null);
-        })
-        .catch((e) => {
-          setUser({ uid: fbUser.uid, isAnonymous: fbUser.isAnonymous, displayName: fbUser.displayName, role: 'contributor' });
-          setError(safeMessage(e));
-        })
-        .finally(() => setLoading(false));
-    });
+      });
+
+    return () => {
+      active = false;
+      unsubscribe?.();
+    };
   }, []);
 
   const signInAnonymous = useCallback(async () => {
     if (!isFirebaseConfigured) return null;
     try {
-      const fbUser = await signInAsContributor();
-      const role = await ensureProfile(fbUser.uid).catch(() => 'contributor' as Role);
+      const svc = await loadServices();
+      const fbUser = await svc.signInAsContributor();
+      const role = await svc.ensureProfile(fbUser.uid).catch(() => 'contributor' as Role);
       const next = { uid: fbUser.uid, isAnonymous: fbUser.isAnonymous, displayName: fbUser.displayName, role };
       setUser(next);
       setError(null);
@@ -82,7 +100,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
 
   const signInGoogle = useCallback(async () => {
     try {
-      await signInWithGoogle();
+      await (await loadServices()).signInWithGoogle();
       setError(null);
     } catch (e) {
       setError(safeMessage(e));
@@ -91,7 +109,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
 
   const signOutUser = useCallback(async () => {
     try {
-      await signOut();
+      await (await loadServices()).signOut();
     } catch (e) {
       setError(safeMessage(e));
     }

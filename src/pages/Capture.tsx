@@ -6,7 +6,7 @@ import { FirewallView } from '../components/FirewallView';
 import { Badge, cx, Notice, PageHeader, SourceBadge, Spinner } from '../components/ui';
 import { addToLocalLedger, rememberSubmission } from '../data/localLedger';
 import { buildSamplePhoto } from '../data/samplePhoto';
-import { firebaseProjectId } from '../firebase/app';
+import { firebaseProjectId } from '../firebase/env';
 import { submitToFirestore } from '../firebase/services';
 import { readExif } from '../privacy/exif';
 import { canonicalJson, CONSENT_STATEMENT, CONSENT_VERSION, runFirewall, sha256Hex } from '../privacy/firewall';
